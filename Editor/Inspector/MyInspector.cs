@@ -1094,8 +1094,12 @@ namespace MyInspector.Editor
             else if (MyListDrawer.IsDictionary(property))
             {
                 var rect = GetListRect(MyListDrawer.GetHeight(property));
+                var previousIndent = EditorGUI.indentLevel;
 
+                // Same as DrawList: the rect is already indented
+                EditorGUI.indentLevel = 0;
                 MyListDrawer.Field(rect, property);
+                EditorGUI.indentLevel = previousIndent;
             }
             else if (item.Table != null && property.isArray && property.propertyType != SerializedPropertyType.String
                 && PropertyUtility.GetTargetObjectOfProperty(property) is System.Collections.IList tableList)
@@ -1441,8 +1445,12 @@ namespace MyInspector.Editor
         private void DrawList(Item item)
         {
             var rect = GetListRect(MyListDrawer.GetHeight(item.Property));
+            var previousIndent = EditorGUI.indentLevel;
 
+            // The rect is already indented: the fields of the elements must not be indented a second time
+            EditorGUI.indentLevel = 0;
             MyListDrawer.Draw(rect, item.Property);
+            EditorGUI.indentLevel = previousIndent;
         }
 
         private void DrawNonSerializedField(FieldInfo field)
