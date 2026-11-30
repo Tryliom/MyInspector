@@ -1782,15 +1782,8 @@ namespace MyInspector.Editor
                         continue;
                     }
 
-                    if (entry.FoldoutChildren != null)
-                    {
-                        height += GetFoldoutRunHeight(entry.Parent, entry.Foldout, entry.FoldoutChildren);
-
-                        continue;
-                    }
-
-                    height += GetTitleHeight(entry.Child) + GetHeight(entry.Child) + EditorGUIUtility.standardVerticalSpacing;
-                    height += (entry.BoxStart ? TabGroupUtility.BoxPaddingVertical : 0f) + (entry.BoxEnd ? TabGroupUtility.BoxPaddingVertical : 0f);
+                    height += GetTabEntryHeight(entry);
+                    height +=(entry.BoxStart ? TabGroupUtility.BoxPaddingVertical : 0f) + (entry.BoxEnd ? TabGroupUtility.BoxPaddingVertical : 0f);
                 }
 
                 return height;
@@ -1802,6 +1795,17 @@ namespace MyInspector.Editor
             }
 
             return height;
+        }
+
+        // Height of a field or foldout entry, without the padding of the tab box
+        private static float GetTabEntryHeight(TabEntry entry)
+        {
+            if (entry.FoldoutChildren != null)
+            {
+                return GetFoldoutRunHeight(entry.Parent, entry.Foldout, entry.FoldoutChildren);
+            }
+
+            return GetTitleHeight(entry.Child) + GetHeight(entry.Child) + EditorGUIUtility.standardVerticalSpacing;
         }
 
         // One entry per drawn element of a children list that contains [Tab] fields: toolbars and only the fields of the selected tabs
@@ -1910,6 +1914,7 @@ namespace MyInspector.Editor
 
                 RunParents.TryGetValue(children, out var parent);
 
+                var firstEntry = layout.Count;
                 var i = 0;
 
                 while (i < selectedChildren.Count)
@@ -1926,29 +1931,20 @@ namespace MyInspector.Editor
                             i++;
                         }
 
-                        layout.Add(new TabEntry { Foldout = foldout, FoldoutChildren = run, Parent = parent });
+                        layout.Add(new TabEntry { Foldout = foldout, FoldoutChildren = run, Parent = parent, InBox = true });
 
                         continue;
                     }
 
-                    var start = i;
+                    layout.Add(new TabEntry { Child = selectedChildren[i], InBox = true, LabelWidth = labelWidth });
+                    i++;
+                }
 
-                    while (i < selectedChildren.Count && (parent == null || PropertyUtility.GetAttribute<FoldoutAttribute>(selectedChildren[i]) == null))
-                    {
-                        i++;
-                    }
-
-                    for (var j = start; j < i; j++)
-                    {
-                        layout.Add(new TabEntry
-                        {
-                            Child = selectedChildren[j],
-                            InBox = true,
-                            BoxStart = j == start,
-                            BoxEnd = j == i - 1,
-                            LabelWidth = labelWidth
-                        });
-                    }
+                // A single box wraps all the content of the selected tab, foldouts included
+                if (layout.Count > firstEntry)
+                {
+                    layout[firstEntry].BoxStart = true;
+                    layout[layout.Count - 1].BoxEnd = true;
                 }
             }
 
@@ -1982,20 +1978,13 @@ namespace MyInspector.Editor
                     continue;
                 }
 
-                if (entry.FoldoutChildren != null)
-                {
-                    DrawFoldoutRun(rect, entry.Parent, entry.Foldout, entry.FoldoutChildren, ref y);
-
-                    continue;
-                }
-
                 if (entry.BoxStart)
                 {
                     var boxHeight = TabGroupUtility.BoxPaddingVertical * 2f;
 
                     for (var j = i; j < layout.Count; j++)
                     {
-                        boxHeight += GetHeight(layout[j].Child) + EditorGUIUtility.standardVerticalSpacing;
+                        boxHeight += GetTabEntryHeight(layout[j]);
 
                         if (layout[j].BoxEnd)
                         {
@@ -2008,10 +1997,25 @@ namespace MyInspector.Editor
                     y += TabGroupUtility.BoxPaddingVertical;
                 }
 
-                var title = GetCustomTitle(entry.Child);
-                var height = GetHeight(entry.Child);
                 var insetLeft = entry.InBox ? TabGroupUtility.BoxPaddingLeft : 0f;
                 var insetRight = entry.InBox ? TabGroupUtility.BoxPaddingRight : 0f;
+
+                if (entry.FoldoutChildren != null)
+                {
+                    var foldoutRect = new Rect(rect.x + insetLeft, rect.y, rect.width - insetLeft - insetRight, rect.height);
+
+                    DrawFoldoutRun(foldoutRect, entry.Parent, entry.Foldout, entry.FoldoutChildren, ref y);
+
+                    if (entry.BoxEnd)
+                    {
+                        y += TabGroupUtility.BoxPaddingVertical;
+                    }
+
+                    continue;
+                }
+
+                var title = GetCustomTitle(entry.Child);
+                var height = GetHeight(entry.Child);
                 var fieldRect = new Rect(rect.x + insetLeft, y, rect.width - insetLeft - insetRight, height);
 
                 if (title != null)
