@@ -38,6 +38,12 @@ namespace MyInspector
 		public bool HideReferenceObjectPicker = false;
 	}
 
+	/// <summary>Adds a search field in the header of a dictionary, filtering its entries by key.</summary>
+	[AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = true)]
+	public class SearchableAttribute : MetaAttribute
+	{
+	}
+
 	/// <summary>Customizes how a dictionary is drawn.</summary>
 	[AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = true)]
 	public class DictionaryDrawerSettingsAttribute : MetaAttribute

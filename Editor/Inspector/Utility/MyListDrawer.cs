@@ -510,6 +510,36 @@ namespace MyInspector.Editor
             return Mathf.Clamp(width, MinColumnWidth, Mathf.Max(MinColumnWidth, contentWidth - MinColumnWidth));
         }
 
+        // Returns true when the search changed, the dictionary must then stop drawing as its layout is outdated
+        private static bool DrawDictionarySearch(Rect rect, SerializedProperty property, string search)
+        {
+            _placeholderStyle ??= new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleLeft, padding = new RectOffset(18, 0, 0, 0) };
+
+            var searchName = "DictSearch_" + property.propertyPath;
+
+            GUI.SetNextControlName(searchName);
+
+            var newSearch = GUI.TextField(rect, search, EditorStyles.toolbarSearchField);
+
+            if (search.Length == 0 && GUI.GetNameOfFocusedControl() != searchName && Event.current.type == EventType.Repaint)
+            {
+                var placeholderColor = _placeholderStyle.normal.textColor;
+
+                _placeholderStyle.normal.textColor = InspectorStyle.SearchPlaceholder;
+                _placeholderStyle.Draw(rect, "Search..", false, false, false, false);
+                _placeholderStyle.normal.textColor = placeholderColor;
+            }
+
+            if (newSearch == search)
+            {
+                return false;
+            }
+
+            SetSearch(property, newSearch);
+
+            return true;
+        }
+
         private static void DrawDictionary(Rect rect, SerializedProperty property)
         {
             EnsureExpanded(property);
@@ -535,8 +565,10 @@ namespace MyInspector.Editor
             var addRect = new Rect(header.xMax - ButtonWidth, header.y + (header.height - 18f) * 0.5f, ButtonWidth, 18f);
             var nextRect = new Rect(addRect.x - ButtonWidth, addRect.y, ButtonWidth, 18f);
             var prevRect = new Rect(nextRect.x - ButtonWidth, addRect.y, ButtonWidth, 18f);
+            var searchable = PropertyUtility.GetAttribute<SearchableAttribute>(property) != null;
             var searchRight = paged ? prevRect.x - 2f : addRect.x - 2f;
-            var searchRect = new Rect(searchRight - SearchWidth, addRect.y + 1f, SearchWidth, 16f);
+            var searchWidth = searchable ? SearchWidth : 0f;
+            var searchRect = new Rect(searchRight - searchWidth, addRect.y + 1f, searchWidth, 16f);
             var countRect = new Rect(searchRect.x - CountWidth - 4f, header.y, CountWidth, header.height);
             var labelRect = new Rect(header.x + 18f, header.y, countRect.x - header.x - 18f, header.height);
 
@@ -568,28 +600,11 @@ namespace MyInspector.Editor
             {
                 alignment = TextAnchor.MiddleCenter, padding = new RectOffset(0, 0, 0, 2), fontStyle = FontStyle.Bold
             };
-            _placeholderStyle ??= new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleLeft, padding = new RectOffset(18, 0, 0, 0) };
 
-            var searchName = "DictSearch_" + property.propertyPath;
-            var search = GetSearch(property);
+            var search = searchable ? GetSearch(property) : "";
 
-            GUI.SetNextControlName(searchName);
-
-            var newSearch = GUI.TextField(searchRect, search, EditorStyles.toolbarSearchField);
-
-            if (search.Length == 0 && GUI.GetNameOfFocusedControl() != searchName && Event.current.type == EventType.Repaint)
+            if (searchable && DrawDictionarySearch(searchRect, property, search))
             {
-                var placeholderColor = _placeholderStyle.normal.textColor;
-
-                _placeholderStyle.normal.textColor = InspectorStyle.SearchPlaceholder;
-                _placeholderStyle.Draw(searchRect, "Search..", false, false, false, false);
-                _placeholderStyle.normal.textColor = placeholderColor;
-            }
-
-            if (newSearch != search)
-            {
-                SetSearch(property, newSearch);
-
                 return;
             }
 
@@ -2614,7 +2629,8 @@ namespace MyInspector.Editor
             HandleDrag(property, key, controlId, elementRects);
         }
 
-        // Lets assets be dropped on a list of UnityEngine.Object references (a texture adds all of its sprites)
+        // Lets assets be dropped on a list of UnityEngine.Object references (a texture adds all of its sprites,
+        // a GameObject or prefab adds its component of the element type)
         private static void HandleObjectDrop(Rect rect, SerializedProperty property, bool isReference, Type elementType)
         {
             var current = Event.current;
@@ -2641,6 +2657,13 @@ namespace MyInspector.Editor
                 if (elementType.IsInstanceOfType(obj))
                 {
                     assets.Add(obj);
+                }
+                else if (obj is GameObject gameObject && typeof(Component).IsAssignableFrom(elementType))
+                {
+                    if (gameObject.TryGetComponent(elementType, out var component))
+                    {
+                        assets.Add(component);
+                    }
                 }
                 else if (elementType == typeof(Sprite) && obj is Texture2D)
                 {
