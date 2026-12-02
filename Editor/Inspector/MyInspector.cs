@@ -1050,9 +1050,9 @@ namespace MyInspector.Editor
 
             var title = item.Title;
 
-            if (string.IsNullOrEmpty(title) && property != null && item.Field != null && IsCustomDrawn(item))
+            if (string.IsNullOrEmpty(title) && property != null && item.Field != null && (IsCustomDrawn(item) || IsDrawnInline(property)))
             {
-                // Custom drawn properties bypass PropertyField, so decorator drawers (Title) never run
+                // Custom drawn and inline properties bypass PropertyField, so decorator drawers (Title) never run
                 title = AttributeCache.Get<TitleAttribute>(item.Field)?.Title;
             }
 
@@ -1066,9 +1066,9 @@ namespace MyInspector.Editor
                 GUILayout.Space(InspectorStyle.TitleBottomMargin);
             }
 
-            if (property != null && item.Field != null && IsCustomDrawn(item))
+            if (property != null && item.Field != null && (IsCustomDrawn(item) || IsDrawnInline(property)))
             {
-                // Same reason as Title: lists/containers bypass PropertyField, so InfoBox decorators never run
+                // Same reason as Title: lists/containers/inline classes bypass PropertyField, so InfoBox decorators never run
                 var infos = AttributeCache.GetAll<InfoBoxAttribute>(item.Field);
 
                 for (var i = 0; i < infos.Length; i++)
@@ -1144,6 +1144,18 @@ namespace MyInspector.Editor
             var rect = GUILayoutUtility.GetRect(0f, height, GUIStyle.none, GUILayout.ExpandWidth(true));
 
             return EditorGUI.IndentedRect(rect);
+        }
+
+        /// <summary>
+        /// [InlineProperty] classes drawn by <see cref="DrawInlineChildren"/> (same condition as in DrawItem).
+        /// </summary>
+        private static bool IsDrawnInline(SerializedProperty property)
+        {
+            return (property.propertyType == SerializedPropertyType.Generic
+                    || property.propertyType == SerializedPropertyType.ManagedReference)
+                && !property.isArray
+                && MyListDrawer.IsContainer(property)
+                && PropertyUtility.GetAttribute<InlinePropertyAttribute>(property) != null;
         }
 
         private static bool IsCustomDrawn(Item item)
@@ -1277,10 +1289,22 @@ namespace MyInspector.Editor
             var previousForceVisible = PropertyUtility.ForceVisible;
 
             PropertyUtility.ForceVisible = false;
-            EditorGUI.indentLevel++;
+
+            var indent = InlinePropertyAttribute.ShouldIndent(PropertyUtility.GetAttribute<InlinePropertyAttribute>(property));
+
+            if (indent)
+            {
+                EditorGUI.indentLevel++;
+            }
+
             DrawLevel(items, 0);
             DrawNestedButtons(property);
-            EditorGUI.indentLevel--;
+
+            if (indent)
+            {
+                EditorGUI.indentLevel--;
+            }
+
             PropertyUtility.ForceVisible = previousForceVisible;
 
             _foldoutPrefix = previousPrefix;

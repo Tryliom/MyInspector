@@ -998,7 +998,7 @@ namespace MyInspector.Editor
             {
                 var inline = !flat && IsInline(property);
 
-                if (inline)
+                if (inline && InlinePropertyAttribute.ShouldIndent(PropertyUtility.GetAttribute<InlinePropertyAttribute>(property)))
                 {
                     rect = new Rect(rect.x + ContainerIndent, rect.y, rect.width - ContainerIndent * 2f, rect.height);
                 }
