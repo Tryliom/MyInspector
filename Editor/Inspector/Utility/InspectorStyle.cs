@@ -101,6 +101,13 @@ namespace MyInspector.Editor
         public const float BoxHeaderHeight = 26f;
         public const float DisplayAsStringHorizontalMargin = 40f;
 
+        /// <summary>Width of the one letter labels of a compact offset field (left, right, top, bottom on one line).</summary>
+        public const float OffsetFieldLabelWidth = 12f;
+        public const float OffsetFieldSpacing = 4f;
+
+        /// <summary>Label width given to a drawer drawn without label that still reserves the label width (not 0: 0 means default).</summary>
+        public const float CollapsedLabelWidth = 1f;
+
         // ---- Button arguments ----
         public const float ButtonParameterPadding = 4f;
 

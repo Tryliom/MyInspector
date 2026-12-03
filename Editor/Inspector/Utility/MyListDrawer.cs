@@ -3354,7 +3354,10 @@ namespace MyInspector.Editor
             {
                 var captured = type;
 
-                menu.AddItem(new GUIContent(ObjectNames.NicifyVariableName(type.Name)), false, () => onSelected(captured));
+                var typeLabel = type.GetCustomAttribute<TypeLabelAttribute>(false);
+                var name = typeLabel != null ? typeLabel.Label : ObjectNames.NicifyVariableName(type.Name);
+
+                menu.AddItem(new GUIContent(name), false, () => onSelected(captured));
             }
 
             menu.ShowAsContext();
