@@ -55,7 +55,7 @@ namespace MyInspector.Editor
                 }
 
                 // Draw the popup box with the current selected index
-                int newIndex = EditorGUI.Popup(rect, label.text, index, axes);
+                int newIndex = SearchablePopup.Popup(rect, label.text, index, axes);
 
                 // Adjust the actual string value of the property based on the selection
                 string newValue = newIndex > 0 ? axes[newIndex] : string.Empty;

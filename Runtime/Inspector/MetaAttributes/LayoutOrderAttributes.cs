@@ -48,8 +48,11 @@ namespace MyInspector
 	[AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = true)]
 	public class DictionaryDrawerSettingsAttribute : MetaAttribute
 	{
-		/// <summary>Key column width: from 0 to 1 it is a ratio of the row width, above 1 it is in pixels.</summary>
-		public float KeyWidth = 125f;
+		/// <summary>
+		/// Key column width: 0 (default) fits the widest key, like a table column;
+		/// between 0 and 1 it is a ratio of the row width; above 1 it is in pixels.
+		/// </summary>
+		public float KeyWidth = 0f;
 
 		/// <summary>Number of rows per page. Above 0 it enables the pagination buttons in the header. 0 disables pagination.</summary>
 		public int PageSize = 0;

@@ -78,7 +78,7 @@ namespace MyInspector.Editor
 
             string[] displayOptions = GetDisplayOptions(animatorParameters);
 
-            int newIndex = EditorGUI.Popup(rect, label.text, index, displayOptions);
+            int newIndex = SearchablePopup.Popup(rect, label.text, index, displayOptions);
             int newValue = newIndex == 0 ? 0 : animatorParameters[newIndex - 1].nameHash;
 
             if (property.intValue != newValue)
@@ -103,7 +103,7 @@ namespace MyInspector.Editor
 
             string[] displayOptions = GetDisplayOptions(animatorParameters);
 
-            int newIndex = EditorGUI.Popup(rect, label.text, index, displayOptions);
+            int newIndex = SearchablePopup.Popup(rect, label.text, index, displayOptions);
             string newValue = newIndex == 0 ? null : animatorParameters[newIndex - 1].name;
 
             if (!property.stringValue.Equals(newValue, System.StringComparison.Ordinal))

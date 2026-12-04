@@ -120,7 +120,7 @@ namespace MyInspector.Editor
         {
             EditorGUI.BeginChangeCheck();
 
-            int newIndex = EditorGUI.Popup(rect, label, selectedValueIndex, displayOptions);
+            int newIndex = SearchablePopup.Popup(rect, label, selectedValueIndex, displayOptions);
             object newValue = values[newIndex];
 
             object dropdownValue = dropdownField.GetValue(target);
@@ -374,7 +374,7 @@ namespace MyInspector.Editor
             {
                 newValue = valueType.GetCustomAttribute<FlagsAttribute>() != null
                     ? EditorGUILayout.EnumFlagsField(label, (Enum)value)
-                    : EditorGUILayout.EnumPopup(label, (Enum)value);
+                    : SearchablePopup.EnumPopup(EditorGUILayout.GetControlRect(), label, (Enum)value);
             }
             else
             {

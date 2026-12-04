@@ -312,7 +312,7 @@ namespace MyInspector.Editor
             {
                 return type.IsDefined(typeof(FlagsAttribute), false)
                     ? EditorGUI.EnumFlagsField(rect, label, (Enum)value)
-                    : EditorGUI.EnumPopup(rect, label, (Enum)value);
+                    : SearchablePopup.EnumPopup(rect, label, (Enum)value);
             }
 
             if (type == typeof(bool))

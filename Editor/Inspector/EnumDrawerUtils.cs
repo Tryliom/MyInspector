@@ -1,19 +1,14 @@
 using System;
 using UnityEditor;
+using MyInspector.Editor;
 using UnityEngine;
 
 public static class EnumDrawerUtils
 {
+	/// <summary>Searchable enum popup, or a mask field for flags enums.</summary>
 	public static Enum Popup(Rect rect, Enum value)
 	{
-		var type = value.GetType();
-
-		if (type.IsDefined(typeof(FlagsAttribute), false))
-		{
-			return EditorGUI.EnumFlagsField(rect, value);
-		}
-
-		return EditorGUI.EnumPopup(rect, value);
+		return SearchablePopup.EnumPopup(rect, value);
 	}
 
 	/// <summary>Draws "[bold title] [popup]" in the given rect and returns the new value.</summary>

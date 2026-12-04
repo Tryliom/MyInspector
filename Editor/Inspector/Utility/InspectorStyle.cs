@@ -83,6 +83,22 @@ namespace MyInspector.Editor
         public const float ListCountWidth = 110f;
         public const float ListSearchWidth = 110f;
         public const float DictionaryMinColumnWidth = 40f;
+        // Auto-sized dictionary key column (DictionaryDrawerSettings.KeyWidth = 0)
+        public const float DictionaryKeyPadding = 6f;
+        public const float DictionaryKeyMaxRatio = 0.5f;
+        public const float DictionaryKeyFallbackWidth = 125f;
+        public const float DictionaryKeyNumberWidth = 46f;
+        public const float DictionaryKeyBoolWidth = 20f;
+        public const float DictionaryKeyObjectExtraWidth = 36f;
+
+        // ---- Searchable popups (enums and value selections) ----
+        public const float SearchablePopupMinWidth = 180f;
+        public const float SearchablePopupMaxHeight = 280f;
+        // Height of a row of the dropdown and of its header (title + search field), used to fit short lists
+        public const float SearchablePopupRowHeight = 20f;
+        public const float SearchablePopupHeaderHeight = 54f;
+        public const string SearchablePopupMixedValue = "—";
+        public const string SearchablePopupSelectedIcon = "FilterSelectedOnly";
 
         // ---- Tables ----
         public const float TableRowButtonWidth = 22f;

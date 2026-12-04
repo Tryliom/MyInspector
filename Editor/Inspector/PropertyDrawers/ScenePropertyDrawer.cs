@@ -70,7 +70,7 @@ namespace MyInspector.Editor
         private static void DrawPropertyForString(Rect rect, SerializedProperty property, GUIContent label, string[] scenes, string[] sceneOptions)
         {
             int index = IndexOf(scenes, property.stringValue);
-            int newIndex = EditorGUI.Popup(rect, label.text, index, sceneOptions);
+            int newIndex = SearchablePopup.Popup(rect, label.text, index, sceneOptions);
             string newScene = scenes[newIndex];
 
             if (!property.stringValue.Equals(newScene, StringComparison.Ordinal))
@@ -82,7 +82,7 @@ namespace MyInspector.Editor
         private static void DrawPropertyForInt(Rect rect, SerializedProperty property, GUIContent label, string[] sceneOptions)
         {
             int index = property.intValue;
-            int newIndex = EditorGUI.Popup(rect, label.text, index, sceneOptions);
+            int newIndex = SearchablePopup.Popup(rect, label.text, index, sceneOptions);
 
             if (property.intValue != newIndex)
             {

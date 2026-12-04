@@ -47,7 +47,7 @@ namespace MyInspector.Editor
         private static void DrawPropertyForString(Rect rect, SerializedProperty property, GUIContent label, string[] layers)
         {
             int index = IndexOf(layers, property.stringValue);
-            int newIndex = EditorGUI.Popup(rect, label.text, index, layers);
+            int newIndex = SearchablePopup.Popup(rect, label.text, index, layers);
             string newLayer = layers[newIndex];
 
             if (!property.stringValue.Equals(newLayer, StringComparison.Ordinal))
@@ -69,7 +69,7 @@ namespace MyInspector.Editor
                 }
             }
 
-            int newIndex = EditorGUI.Popup(rect, label.text, index, layers);
+            int newIndex = SearchablePopup.Popup(rect, label.text, index, layers);
             string newLayerName = layers[newIndex];
             int newLayerNumber = LayerMask.NameToLayer(newLayerName);
 

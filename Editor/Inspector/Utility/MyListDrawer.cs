@@ -501,13 +501,88 @@ namespace MyInspector.Editor
         private const float SearchWidth = InspectorStyle.ListSearchWidth;
         private const float MinColumnWidth = InspectorStyle.DictionaryMinColumnWidth;
 
-        private static float GetKeyWidth(SerializedProperty property, float contentWidth)
+        // Preferred (unclamped) auto key width per dictionary, cleared with the height caches
+        private static readonly Dictionary<(int Object, string Path), float> KeyWidthCache = new();
+
+        private static float GetKeyWidth(SerializedProperty property, SerializedProperty keys, float contentWidth)
         {
             var settings = PropertyUtility.GetAttribute<DictionaryDrawerSettingsAttribute>(property);
-            var setting = settings?.KeyWidth ?? 125f;
-            var width = setting <= 1f ? contentWidth * Mathf.Max(0f, setting) : setting;
+            var setting = settings?.KeyWidth ?? 0f;
+            var maxWidth = Mathf.Max(MinColumnWidth, contentWidth - MinColumnWidth);
 
-            return Mathf.Clamp(width, MinColumnWidth, Mathf.Max(MinColumnWidth, contentWidth - MinColumnWidth));
+            if (setting <= 0f)
+            {
+                var autoWidth = GetAutoKeyWidth(property, keys);
+
+                return Mathf.Clamp(autoWidth, MinColumnWidth, Mathf.Max(MinColumnWidth, contentWidth * InspectorStyle.DictionaryKeyMaxRatio));
+            }
+
+            var width = setting <= 1f ? contentWidth * setting : setting;
+
+            return Mathf.Clamp(width, MinColumnWidth, maxWidth);
+        }
+
+        // Fits the widest key, like the preferred width of a table column
+        private static float GetAutoKeyWidth(SerializedProperty property, SerializedProperty keys)
+        {
+            var cacheKey = (property.serializedObject.GetHashCode(), property.propertyPath);
+
+            if (KeyWidthCache.TryGetValue(cacheKey, out var cached))
+            {
+                return cached;
+            }
+
+            var widest = 0f;
+            var count = keys.arraySize;
+
+            for (var i = 0; i < count; i++)
+            {
+                widest = Mathf.Max(widest, MeasureKey(keys.GetArrayElementAtIndex(i)));
+            }
+
+            if (count == 0)
+            {
+                widest = InspectorStyle.DictionaryKeyFallbackWidth;
+            }
+
+            widest += InspectorStyle.DictionaryKeyPadding;
+            KeyWidthCache[cacheKey] = widest;
+
+            return widest;
+        }
+
+        private static float MeasureKey(SerializedProperty key)
+        {
+            switch (key.propertyType)
+            {
+                case SerializedPropertyType.String:
+                    MeasureContent.text = key.stringValue;
+
+                    return EditorStyles.textField.CalcSize(MeasureContent).x;
+                case SerializedPropertyType.Enum:
+                    var longest = 0f;
+
+                    foreach (var name in key.enumDisplayNames)
+                    {
+                        MeasureContent.text = name;
+                        longest = Mathf.Max(longest, EditorStyles.popup.CalcSize(MeasureContent).x);
+                    }
+
+                    return longest;
+                case SerializedPropertyType.ObjectReference:
+                    var target = key.objectReferenceValue;
+
+                    MeasureContent.text = target != null ? target.name : "None";
+
+                    return EditorStyles.objectField.CalcSize(MeasureContent).x + InspectorStyle.DictionaryKeyObjectExtraWidth;
+                case SerializedPropertyType.Integer:
+                case SerializedPropertyType.Float:
+                    return InspectorStyle.DictionaryKeyNumberWidth;
+                case SerializedPropertyType.Boolean:
+                    return InspectorStyle.DictionaryKeyBoolWidth;
+                default:
+                    return InspectorStyle.DictionaryKeyFallbackWidth;
+            }
         }
 
         // Returns true when the search changed, the dictionary must then stop drawing as its layout is outdated
@@ -662,7 +737,7 @@ namespace MyInspector.Editor
             var y = headerBackground.yMax + InnerPadding;
             var visible = GetVisibleRect();
             var eventType = Event.current.type;
-            var keyWidth = GetKeyWidth(property, rect.width - 8f - ButtonWidth - 8f);
+            var keyWidth = GetKeyWidth(property, keys, rect.width - 8f - ButtonWidth - 8f);
 
             // Skip off-screen rows, except while dragging (hot control), so control ids stay consistent.
             var cull = (eventType == EventType.Repaint || eventType == EventType.Layout
@@ -791,6 +866,7 @@ namespace MyInspector.Editor
             TabLayoutCache.Clear();
             BodyCache.Clear();
             PairHeightCache.Clear();
+            KeyWidthCache.Clear();
             IndicesCache.Clear();
             DictionaryFlags.Clear();
             ContainerFlags.Clear();

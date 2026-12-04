@@ -40,7 +40,7 @@ namespace MyInspector.Editor
                 }
 
                 // Draw the popup box with the current selected index
-                int newIndex = EditorGUI.Popup(rect, label.text, index, tagList.ToArray());
+                int newIndex = SearchablePopup.Popup(rect, label.text, index, tagList.ToArray());
 
                 // Adjust the actual string value of the property based on the selection
                 string newValue = newIndex > 0 ? tagList[newIndex] : string.Empty;
