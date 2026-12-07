@@ -294,6 +294,48 @@ namespace MyInspector.Editor
                     values.DeleteArrayElementAtIndex(index);
                 }));
             }
+            else
+            {
+                // Whole dictionary copy: the snapshot stores both arrays' sizes, so pasting resizes them before filling
+                var wholeKey = "dictionary-all:" + property.FindPropertyRelative("keyData").arrayElementType + "|" + property.FindPropertyRelative("valueData").arrayElementType;
+
+                menu.AddItem(new GUIContent("Copy dictionary"), false, () =>
+                {
+                    var target = serializedObject.FindProperty(path);
+
+                    if (target == null)
+                    {
+                        return;
+                    }
+
+                    _clipboard = Snapshot(target);
+                    _clipboardKey = wholeKey;
+                });
+
+                if (_clipboardKey == wholeKey && _clipboard is PropertySnapshot snapshot)
+                {
+                    menu.AddItem(new GUIContent("Paste dictionary"), false, () =>
+                    {
+                        serializedObject.Update();
+
+                        var target = serializedObject.FindProperty(path);
+
+                        if (target == null)
+                        {
+                            return;
+                        }
+
+                        ApplySnapshot(target, snapshot);
+                        serializedObject.ApplyModifiedProperties();
+                    });
+                }
+                else
+                {
+                    menu.AddDisabledItem(new GUIContent("Paste dictionary"));
+                }
+
+                menu.AddSeparator(string.Empty);
+            }
 
             menu.AddItem(new GUIContent("Clear"), false, () => Apply((keys, values) =>
             {
