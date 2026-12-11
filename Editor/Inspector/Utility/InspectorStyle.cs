@@ -46,6 +46,8 @@ namespace MyInspector.Editor
         public static readonly Color CountLabel = Color.gray;
         public static readonly Color SearchPlaceholder = Color.gray;
         public static readonly Color DragInsertionLine = Color.white;
+        /// <summary>Tint drawn over the header of a foldout whose [FoldoutLabel] reports errors.</summary>
+        public static readonly Color FoldoutErrorTint = new Color(0.85f, 0.15f, 0.15f, 0.35f);
 
         // ---- Indentation ----
         public const float IndentLength = 0f;

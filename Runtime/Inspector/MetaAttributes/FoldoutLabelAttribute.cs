@@ -11,6 +11,12 @@ namespace MyInspector
     {
         public string MemberName { get; private set; }
 
+        /// <summary>
+        /// Optional parameterless method or property returning the errors of the instance (several lines, null or empty when none).
+        /// They are added under the label and the header is tinted in red.
+        /// </summary>
+        public string ErrorsMemberName { get; set; }
+
         public FoldoutLabelAttribute(string memberName)
         {
             MemberName = memberName;

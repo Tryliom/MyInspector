@@ -1474,13 +1474,13 @@ namespace MyInspector.Editor
             while (underHidden ? iterator.Next(false) : iterator.NextVisible(false));
         }
 
-        private static readonly Dictionary<Type, MemberInfo> FoldoutLabelMembers = new();
+        private static readonly Dictionary<Type, (MemberInfo Label, MemberInfo Errors)> FoldoutLabelMembers = new();
 
-        private static MemberInfo GetFoldoutLabelMember(Type type)
+        private static (MemberInfo Label, MemberInfo Errors) GetFoldoutLabelMembers(Type type)
         {
             if (type == null)
             {
-                return null;
+                return default;
             }
 
             if (FoldoutLabelMembers.TryGetValue(type, out var cached))
@@ -1488,39 +1488,35 @@ namespace MyInspector.Editor
                 return cached;
             }
 
-            MemberInfo member = null;
+            var members = default((MemberInfo Label, MemberInfo Errors));
             var attribute = type.GetCustomAttribute<FoldoutLabelAttribute>(true);
 
             if (attribute != null)
             {
-                const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-
-                member = (MemberInfo) type.GetMethod(attribute.MemberName, flags, null, Type.EmptyTypes, null)
-                    ?? type.GetProperty(attribute.MemberName, flags);
+                members.Label = FindFoldoutLabelMember(type, attribute.MemberName);
+                members.Errors = FindFoldoutLabelMember(type, attribute.ErrorsMemberName);
             }
 
-            FoldoutLabelMembers[type] = member;
+            FoldoutLabelMembers[type] = members;
 
-            return member;
+            return members;
         }
 
-        /// <summary>Text given by the [FoldoutLabel] of the class of the property value, or null when there is none.</summary>
-        private static string GetFoldoutLabelText(SerializedProperty property)
+        private static MemberInfo FindFoldoutLabelMember(Type type, string memberName)
         {
-            if (property.propertyType != SerializedPropertyType.ManagedReference && property.propertyType != SerializedPropertyType.Generic)
+            if (string.IsNullOrEmpty(memberName))
             {
                 return null;
             }
 
-            var target = PropertyUtility.GetTargetObjectOfProperty(property);
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-            if (target == null)
-            {
-                return null;
-            }
+            return (MemberInfo) type.GetMethod(memberName, flags, null, Type.EmptyTypes, null)
+                ?? type.GetProperty(memberName, flags);
+        }
 
-            var member = GetFoldoutLabelMember(target.GetType());
-
+        private static string InvokeFoldoutLabelMember(MemberInfo member, object target)
+        {
             if (member == null)
             {
                 return null;
@@ -1534,6 +1530,45 @@ namespace MyInspector.Editor
             {
                 return null;
             }
+        }
+
+        /// <summary>Text given by the [FoldoutLabel] of the class of the property value, or null when there is none.</summary>
+        private static string GetFoldoutLabelText(SerializedProperty property)
+        {
+            return GetFoldoutLabelText(property, out _);
+        }
+
+        /// <summary>
+        /// Text given by the [FoldoutLabel] of the class of the property value followed by its errors, or null when there is none.
+        /// </summary>
+        private static string GetFoldoutLabelText(SerializedProperty property, out bool hasErrors)
+        {
+            hasErrors = false;
+
+            if (property.propertyType != SerializedPropertyType.ManagedReference && property.propertyType != SerializedPropertyType.Generic)
+            {
+                return null;
+            }
+
+            var target = PropertyUtility.GetTargetObjectOfProperty(property);
+
+            if (target == null)
+            {
+                return null;
+            }
+
+            var members = GetFoldoutLabelMembers(target.GetType());
+            var label = InvokeFoldoutLabelMember(members.Label, target);
+            var errors = InvokeFoldoutLabelMember(members.Errors, target);
+
+            if (string.IsNullOrEmpty(errors))
+            {
+                return label;
+            }
+
+            hasErrors = true;
+
+            return string.IsNullOrEmpty(label) ? errors : label + "\n" + errors;
         }
 
         private static float GetFoldoutLabelExtraHeight(SerializedProperty property)
@@ -2501,7 +2536,8 @@ namespace MyInspector.Editor
         private static void DrawContainer(Rect rect, SerializedProperty property, GUIContent label, bool flat, bool plain)
         {
             var y = rect.y;
-            var customLabel = flat ? null : GetFoldoutLabelText(property);
+            var hasErrors = false;
+            var customLabel = flat ? null : GetFoldoutLabelText(property, out hasErrors);
             var extraHeight = string.IsNullOrEmpty(customLabel) ? 0f : GetFoldoutLabelExtraHeight(property);
 
             if (!string.IsNullOrEmpty(customLabel))
@@ -2512,6 +2548,11 @@ namespace MyInspector.Editor
             if (plain && !flat)
             {
                 var line = new Rect(rect.x + 16f, rect.y, rect.width - 16f, EditorGUIUtility.singleLineHeight + extraHeight);
+
+                if (hasErrors)
+                {
+                    EditorGUI.DrawRect(line, InspectorStyle.FoldoutErrorTint);
+                }
 
                 HandleContainerContextClick(line, property);
                 property.isExpanded = EditorGUI.Foldout(line, property.isExpanded, label ?? PropertyUtility.GetLabel(property), true);
@@ -2550,6 +2591,11 @@ namespace MyInspector.Editor
                 var header = new Rect(rect.x, rect.y, rect.width, HeaderHeight + HeaderPadding * 2f + extraHeight);
 
                 EditorGUI.DrawRect(header, InspectorStyle.HeaderBackground);
+
+                if (hasErrors)
+                {
+                    EditorGUI.DrawRect(header, InspectorStyle.FoldoutErrorTint);
+                }
 
                 var line = new Rect(header.x + 18f, header.y + HeaderPadding + (HeaderHeight - EditorGUIUtility.singleLineHeight) * 0.5f, header.width - 18f, EditorGUIUtility.singleLineHeight + extraHeight);
 
