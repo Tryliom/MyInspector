@@ -95,7 +95,7 @@ public class NumberConditionRangeDrawer : PropertyDrawer
 		{
 			if (hasLimits)
 			{
-				MinMaxSliderGUI.Draw(rest, ref value, ref maxValue, settings.Min, settings.Max, step, isInt);
+				MinMaxSliderGUI.Draw(rest, ref value, ref maxValue, settings.Min, settings.Max, step, isInt, valueProp, maxProp);
 			}
 			else
 			{

@@ -126,14 +126,14 @@ public class NumberRangeDrawer : PropertyDrawer
 		{
 			if (hasLimits)
 			{
-				MinMaxSliderGUI.Draw(rest, ref value, ref maxValue, settings.Min, settings.Max, step, isInt);
+				MinMaxSliderGUI.Draw(rest, ref value, ref maxValue, settings.Min, settings.Max, step, isInt, valueProp, maxProp);
 			}
 			else
 			{
 				var half = (rest.width - Spacing) * 0.5f;
 				var fieldWidth = Mathf.Min(half, MinMaxSliderGUI.FitWidth(Mathf.Min(value, maxValue), Mathf.Max(value, maxValue), isInt));
-				value = DrawNumber(new Rect(rest.x, rest.y, fieldWidth, rest.height), value, isInt);
-				maxValue = DrawNumber(new Rect(rest.x + half + Spacing, rest.y, fieldWidth, rest.height), maxValue, isInt);
+				value = DrawNumber(new Rect(rest.x, rest.y, fieldWidth, rest.height), value, isInt, valueProp);
+				maxValue = DrawNumber(new Rect(rest.x + half + Spacing, rest.y, fieldWidth, rest.height), maxValue, isInt, maxProp);
 
 				if (maxValue < value)
 				{
@@ -157,12 +157,12 @@ public class NumberRangeDrawer : PropertyDrawer
 				value = Snap(slid);
 			}
 
-			value = Clamp(DrawNumber(fieldRect, value, isInt));
+			value = Clamp(DrawNumber(fieldRect, value, isInt, valueProp));
 			maxValue = value;
 		}
 		else
 		{
-			value = DrawNumber(new Rect(rest.x, rest.y, Mathf.Min(rest.width, MinMaxSliderGUI.FitWidth(value, value, isInt)), rest.height), value, isInt);
+			value = DrawNumber(new Rect(rest.x, rest.y, Mathf.Min(rest.width, MinMaxSliderGUI.FitWidth(value, value, isInt)), rest.height), value, isInt, valueProp);
 			maxValue = value;
 		}
 
@@ -182,9 +182,9 @@ public class NumberRangeDrawer : PropertyDrawer
 		EditorGUI.EndProperty();
 	}
 
-	private static float DrawNumber(Rect rect, float value, bool isInt)
+	private static float DrawNumber(Rect rect, float value, bool isInt, SerializedProperty property)
 	{
 		// Delayed so the min/max crossing check runs on commit, not on every keystroke
-		return isInt ? EditorGUI.DelayedIntField(rect, Mathf.RoundToInt(value)) : EditorGUI.DelayedFloatField(rect, value);
+		return MinMaxSliderGUI.DelayedNumber(rect, value, isInt, property);
 	}
 }

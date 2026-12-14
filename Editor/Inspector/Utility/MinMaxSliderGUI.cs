@@ -25,7 +25,9 @@ namespace MyInspector.Editor
         }
 
         /// <summary>Draws [min field][slider][max field] in the rect and returns true when a value changed.</summary>
-        public static bool Draw(Rect rect, ref float min, ref float max, float limitMin, float limitMax, float step, bool isInt)
+        /// <remarks>Pass the backing float properties so the delayed fields commit correctly on focus loss.</remarks>
+        public static bool Draw(Rect rect, ref float min, ref float max, float limitMin, float limitMax, float step, bool isInt,
+            SerializedProperty minProperty = null, SerializedProperty maxProperty = null)
         {
             if (isInt)
             {
@@ -46,8 +48,8 @@ namespace MyInspector.Editor
 
             EditorGUI.BeginChangeCheck();
 
-            low = DrawNumber(minRect, low, isInt);
-            high = DrawNumber(maxRect, high, isInt);
+            low = DelayedNumber(minRect, low, isInt, minProperty);
+            high = DelayedNumber(maxRect, high, isInt, maxProperty);
 
             var changed = EditorGUI.EndChangeCheck();
 
@@ -114,10 +116,28 @@ namespace MyInspector.Editor
             return isInt ? Mathf.Round(value) : value;
         }
 
-        // Delayed fields commit on Enter/focus loss, so the min/max crossing check doesn't run while typing
-        private static float DrawNumber(Rect rect, float value, bool isInt)
+        /// <summary>
+        /// Delayed fields commit on Enter/focus loss, so the min/max crossing check doesn't run while typing.
+        /// When focus is lost, Unity writes the pending value straight into the property of the innermost
+        /// BeginProperty scope: the field is scoped to its own float property so that write targets float data
+        /// (otherwise it hits the parent struct, fails and the typed value is lost).
+        /// Always a float field because the backing properties are floats; int mode is rounded afterwards.
+        /// </summary>
+        public static float DelayedNumber(Rect rect, float value, bool isInt, SerializedProperty property)
         {
-            return isInt ? EditorGUI.DelayedIntField(rect, Mathf.RoundToInt(value)) : EditorGUI.DelayedFloatField(rect, value);
+            if (property != null)
+            {
+                EditorGUI.BeginProperty(rect, GUIContent.none, property);
+            }
+
+            var result = EditorGUI.DelayedFloatField(rect, isInt ? Mathf.Round(value) : value);
+
+            if (property != null)
+            {
+                EditorGUI.EndProperty();
+            }
+
+            return isInt ? Mathf.Round(result) : result;
         }
     }
 }
