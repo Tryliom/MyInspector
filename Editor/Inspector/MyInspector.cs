@@ -186,6 +186,16 @@ namespace MyInspector.Editor
         {
             LiveInspectors.Remove(this);
             ReorderableListPropertyDrawer.Instance.ClearCache();
+
+            foreach (var editor in _expandableEditors.Values)
+            {
+                if (editor)
+                {
+                    DestroyImmediate(editor);
+                }
+            }
+
+            _expandableEditors.Clear();
         }
 
         public override void OnInspectorGUI()
@@ -205,9 +215,37 @@ namespace MyInspector.Editor
             }
         }
 
+        // Editors of the [Expandable] scriptable objects, by property path, drawn inside this inspector
+        private readonly Dictionary<string, UnityEditor.Editor> _expandableEditors = new ();
+
+        // True while drawn inside another inspector ([Expandable]): the caches are handled by the outer inspector and m_Script is hidden
+        private bool _isNested;
+
+        /// <summary>
+        /// Draws this inspector inside another one, for an [Expandable] scriptable object: same groups, containers and drawers.
+        /// </summary>
+        internal void DrawAsNested()
+        {
+            _isNested = true;
+
+            try
+            {
+                MyListDrawer.TrackNestedTarget(target);
+                DrawInspector();
+            }
+            finally
+            {
+                _isNested = false;
+            }
+        }
+
         private void DrawInspector()
         {
-            MyListDrawer.BeginInspector(target);
+            if (!_isNested)
+            {
+                MyListDrawer.BeginInspector(target);
+            }
+
             GetSerializedProperties(ref _serializedProperties);
 
             var anyMyAttribute = _nonSerializedFields.Count > 0 || _nativeProperties.Count > 0 || _methods.Count > 0;
@@ -1030,6 +1068,11 @@ namespace MyInspector.Editor
 
             if (property != null && property.name.Equals("m_Script", StringComparison.Ordinal))
             {
+                if (_isNested)
+                {
+                    return;
+                }
+
                 using (new EditorGUI.DisabledScope(disabled: true))
                 {
                     EditorGUILayout.PropertyField(property);
@@ -1091,6 +1134,11 @@ namespace MyInspector.Editor
             {
                 DrawNonSerializedField(item.Field);
             }
+            else if (property.propertyType == SerializedPropertyType.ObjectReference
+                && PropertyUtility.GetAttribute<ExpandableAttribute>(property) is { } expandable)
+            {
+                DrawExpandable(item, expandable);
+            }
             else if (MyListDrawer.IsDictionary(property))
             {
                 var rect = GetListRect(MyListDrawer.GetHeight(property));
@@ -1136,6 +1184,76 @@ namespace MyInspector.Editor
             {
                 MyEditorGUI.PropertyField_Layout(property, includeChildren: true);
             }
+        }
+
+        /// <summary>
+        /// Draws an [Expandable] object field with a foldout. When expanded, a scriptable object is drawn by its own inspector
+        /// inside a box, like a nested class.
+        /// </summary>
+        private void DrawExpandable(Item item, ExpandableAttribute expandable)
+        {
+            var property = item.Property;
+
+            // PropertyField is bypassed, so the [Header] decorators are drawn here
+            if (item.Field != null)
+            {
+                var headers = AttributeCache.GetAll<HeaderAttribute>(item.Field);
+
+                for (var i = 0; i < headers.Length; i++)
+                {
+                    GUILayout.Space(InspectorStyle.HeaderTopSpace);
+                    EditorGUILayout.LabelField(((HeaderAttribute)headers[i]).header, EditorStyles.boldLabel);
+                }
+            }
+
+            var rect = EditorGUILayout.GetControlRect();
+            var labelWidth = EditorGUIUtility.labelWidth;
+            var foldoutRect = new Rect(rect.x, rect.y, labelWidth, rect.height);
+            var fieldRect = new Rect(rect.x + labelWidth + InspectorStyle.ExpandableFieldSpacing, rect.y,
+                rect.width - labelWidth - InspectorStyle.ExpandableFieldSpacing, rect.height);
+            var scriptableObject = property.objectReferenceValue as ScriptableObject;
+
+            if (scriptableObject)
+            {
+                property.isExpanded = EditorGUI.Foldout(foldoutRect, property.isExpanded, PropertyUtility.GetLabel(property), true);
+            }
+            else
+            {
+                EditorGUI.LabelField(foldoutRect, PropertyUtility.GetLabel(property));
+            }
+
+            // Not PropertyField, which would run the drawer of [Expandable] (and the decorators) in the field rect
+            EditorGUI.ObjectField(fieldRect, property, PropertyUtility.GetPropertyType(property), GUIContent.none);
+
+            if (!scriptableObject || !property.isExpanded)
+            {
+                return;
+            }
+
+            _expandableEditors.TryGetValue(property.propertyPath, out var editor);
+            CreateCachedEditor(scriptableObject, null, ref editor);
+            _expandableEditors[property.propertyPath] = editor;
+
+            // The nested inspector reads and writes its own serialized object: pending edits of this one are flushed first
+            serializedObject.ApplyModifiedProperties();
+
+            GUILayout.Space(InspectorStyle.ListTopPadding);
+            BeginIndentedBox();
+
+            using (new EditorGUI.DisabledScope(expandable.IsReadonly))
+            {
+                if (editor is MyInspector inspector)
+                {
+                    inspector.DrawAsNested();
+                }
+                else
+                {
+                    editor.OnInspectorGUI();
+                }
+            }
+
+            EndIndentedBox();
+            GUILayout.Space(InspectorStyle.FoldoutBottomSpace);
         }
 
         // GUIStyle.none has no margins, so no automatic spacing is added between lists and foldouts

@@ -94,12 +94,13 @@ namespace MyInspector.Editor
             height += InnerPadding;
 
             var indices = GetVisibleIndices(property, keys);
+            var foldoutValues = HasFoldoutValues(property);
 
             GetPageRange(property, indices.Count, out var start, out var end, out _, out _);
 
             for (var idx = start; idx < end; idx++)
             {
-                height += GetPairHeight(keys, values, indices[idx]) + Spacing + ItemPadding * 2f;
+                height += GetPairHeight(keys, values, indices[idx], foldoutValues) + Spacing + ItemPadding * 2f;
             }
 
             return height + BottomPadding + TopPadding;
@@ -351,7 +352,14 @@ namespace MyInspector.Editor
         private static readonly Dictionary<(int Object, string Path), float> PairHeightCache = new();
         private static readonly Dictionary<(int Object, string Path), List<SerializedProperty>> ValueChildrenCache = new();
 
-        private static float GetPairHeight(SerializedProperty keys, SerializedProperty values, int index)
+        private static readonly GUIContent FoldoutValueLabel = new ("Value");
+
+        private static bool HasFoldoutValues(SerializedProperty dictionary)
+        {
+            return PropertyUtility.GetAttribute<DictionaryDrawerSettingsAttribute>(dictionary)?.FoldoutValues ?? false;
+        }
+
+        private static float GetPairHeight(SerializedProperty keys, SerializedProperty values, int index, bool foldoutValues)
         {
             var valueElement = values.GetArrayElementAtIndex(index);
             var cacheKey = (values.serializedObject.GetHashCode(), valueElement.propertyPath);
@@ -362,7 +370,18 @@ namespace MyInspector.Editor
             }
 
             var key = EditorGUI.GetPropertyHeight(keys.GetArrayElementAtIndex(index), GUIContent.none, true);
-            var value = GetDictionaryValueHeight(valueElement);
+            var value = EditorGUIUtility.singleLineHeight;
+
+            // A collapsed value is only its foldout line, its content is never measured
+            if (!foldoutValues)
+            {
+                value = GetDictionaryValueHeight(valueElement);
+            }
+            else if (valueElement.isExpanded)
+            {
+                value += EditorGUIUtility.standardVerticalSpacing + GetDictionaryValueHeight(valueElement);
+            }
+
             var result = Mathf.Max(EditorGUIUtility.singleLineHeight, key, value);
 
             PairHeightCache[cacheKey] = result;
@@ -780,6 +799,7 @@ namespace MyInspector.Editor
             var visible = GetVisibleRect();
             var eventType = Event.current.type;
             var keyWidth = GetKeyWidth(property, keys, rect.width - 8f - ButtonWidth - 8f);
+            var foldoutValues = HasFoldoutValues(property);
 
             // Skip off-screen rows, except while dragging (hot control), so control ids stay consistent.
             var cull = (eventType == EventType.Repaint || eventType == EventType.Layout
@@ -790,7 +810,7 @@ namespace MyInspector.Editor
             for (var idx = pageStart; idx < pageEnd; idx++)
             {
                 var i = indices[idx];
-                var height = GetPairHeight(keys, values, i);
+                var height = GetPairHeight(keys, values, i, foldoutValues);
                 var rowRect = new Rect(rect.x + 1f, y - Spacing * 0.5f, rect.width - 2f, height + Spacing + ItemPadding * 2f);
                 var contentX = rect.x + 8f;
                 var contentWidth = rect.width - 8f - ButtonWidth - 8f;
@@ -814,7 +834,32 @@ namespace MyInspector.Editor
 
                 EditorGUIUtility.labelWidth = Mathf.Min(labelWidth, 80f);
                 EditorGUI.PropertyField(keyRect, keys.GetArrayElementAtIndex(i), GUIContent.none, true);
-                DrawDictionaryValue(valueRect, values.GetArrayElementAtIndex(i));
+
+                var valueElement = values.GetArrayElementAtIndex(i);
+
+                if (foldoutValues)
+                {
+                    var foldoutRect = new Rect(valueRect.x + InspectorStyle.DictionaryValueFoldoutIndent, valueRect.y, valueRect.width - InspectorStyle.DictionaryValueFoldoutIndent, EditorGUIUtility.singleLineHeight);
+                    var expanded = EditorGUI.Foldout(foldoutRect, valueElement.isExpanded, FoldoutValueLabel, true);
+
+                    if (expanded != valueElement.isExpanded)
+                    {
+                        valueElement.isExpanded = expanded;
+                        ClearHeightCache();
+                    }
+
+                    if (expanded)
+                    {
+                        var offset = EditorGUIUtility.singleLineHeight + EditorGUIUtility.standardVerticalSpacing;
+
+                        DrawDictionaryValue(new Rect(valueRect.x, valueRect.y + offset, valueRect.width, valueRect.height - offset), valueElement);
+                    }
+                }
+                else
+                {
+                    DrawDictionaryValue(valueRect, valueElement);
+                }
+
                 EditorGUIUtility.labelWidth = labelWidth;
 
                 // Handled after the content so the innermost row consumes the click first
@@ -893,6 +938,37 @@ namespace MyInspector.Editor
                     _invalidateCaches = true;
 
                     break;
+            }
+        }
+
+        // Dirty count of the objects drawn inside another inspector ([Expandable]), by object hash (its instance id)
+        private static readonly Dictionary<int, int> NestedDirtyCounts = new();
+
+        /// <summary>
+        /// Invalidates the caches when an object drawn inside another inspector ([Expandable]) changed: <see cref="BeginInspector"/>
+        /// only watches the inspected object. Edits are deferred while dragging or typing, like in <see cref="BeginInspector"/>.
+        /// </summary>
+        public static void TrackNestedTarget(UnityEngine.Object nested)
+        {
+            if (nested == null)
+            {
+                return;
+            }
+
+            var id = nested.GetHashCode();
+            var dirtyCount = EditorUtility.GetDirtyCount(nested);
+            var known = NestedDirtyCounts.TryGetValue(id, out var lastDirtyCount);
+
+            if (known && (lastDirtyCount == dirtyCount || GUIUtility.hotControl != 0 || EditorGUIUtility.editingTextField))
+            {
+                return;
+            }
+
+            NestedDirtyCounts[id] = dirtyCount;
+
+            if (known)
+            {
+                ClearHeightCache();
             }
         }
 

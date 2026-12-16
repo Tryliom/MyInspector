@@ -92,6 +92,12 @@ namespace MyInspector.Editor
         public const float DictionaryKeyNumberWidth = 46f;
         public const float DictionaryKeyBoolWidth = 20f;
         public const float DictionaryKeyObjectExtraWidth = 36f;
+        // Room left for the arrow of a value foldout (DictionaryDrawerSettings.FoldoutValues)
+        public const float DictionaryValueFoldoutIndent = 12f;
+        // Gap between the label (foldout) and the object field of an [Expandable] field
+        public const float ExpandableFieldSpacing = 2f;
+        // Space above a [Header] drawn by the inspector itself (Unity's header drawer uses half a line)
+        public const float HeaderTopSpace = 9f;
 
         // ---- Searchable popups (enums and value selections) ----
         public const float SearchablePopupMinWidth = 180f;

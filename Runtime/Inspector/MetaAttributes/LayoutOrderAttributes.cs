@@ -56,5 +56,11 @@ namespace MyInspector
 
 		/// <summary>Number of rows per page. Above 0 it enables the pagination buttons in the header. 0 disables pagination.</summary>
 		public int PageSize = 0;
+
+		/// <summary>
+		/// Draws each value behind its own foldout, collapsed by default: a collapsed value is neither measured nor drawn,
+		/// which keeps dictionaries of heavy values responsive.
+		/// </summary>
+		public bool FoldoutValues = false;
 	}
 }
