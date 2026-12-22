@@ -1236,6 +1236,9 @@ namespace MyInspector.Editor
 
                 EditorGUIUtility.labelWidth = previousLabelWidth;
             }
+
+            // Handled after the content so the innermost element consumes the click first
+            HandleReferenceContextClick(rect, property);
         }
 
         // A null [SerializeReference] field has no children to draw: offer a button to create the instance
@@ -3390,6 +3393,72 @@ namespace MyInspector.Editor
             Event.current.Use();
         }
 
+        // Shows Copy/Paste entries for a single [SerializeReference] field, compatible with the elements copied from reference lists
+        private static void HandleReferenceContextClick(Rect rect, SerializedProperty property)
+        {
+            // List elements have their own menu, shown by their row
+            if (Event.current.type != EventType.ContextClick || !rect.Contains(Event.current.mousePosition)
+                || property.propertyType != SerializedPropertyType.ManagedReference || property.propertyPath.EndsWith("]", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            var serializedObject = property.serializedObject;
+            var path = property.propertyPath;
+            var label = property.displayName;
+            var baseType = ResolveManagedReferenceType(property.managedReferenceFieldTypename) ?? ResolveDeclaredType(property);
+            var menu = new GenericMenu();
+
+            if (property.managedReferenceValue != null)
+            {
+                var copied = CopyValue(property);
+
+                menu.AddItem(new GUIContent("Copy " + label), false, () =>
+                {
+                    _clipboard = copied;
+                    _clipboardKey = "reference:" + copied.GetType().FullName;
+                });
+            }
+            else
+            {
+                menu.AddDisabledItem(new GUIContent("Copy " + label));
+            }
+
+            if (CanPasteReference(baseType))
+            {
+                var pasted = _clipboard;
+
+                menu.AddItem(new GUIContent("Paste " + label), false, () =>
+                {
+                    serializedObject.Update();
+
+                    var target = serializedObject.FindProperty(path);
+
+                    if (target == null)
+                    {
+                        return;
+                    }
+
+                    PasteValue(target, pasted);
+                    serializedObject.ApplyModifiedProperties();
+                    ClearHeightCache();
+                });
+            }
+            else
+            {
+                menu.AddDisabledItem(new GUIContent("Paste " + label));
+            }
+
+            menu.ShowAsContext();
+            Event.current.Use();
+        }
+
+        // True when the clipboard holds an instance that can be assigned to a [SerializeReference] field of this type
+        private static bool CanPasteReference(Type baseType)
+        {
+            return baseType != null && _clipboard is not (null or PropertySnapshot or ListClipboard) && baseType.IsInstanceOfType(_clipboard);
+        }
+
         // Adds "Copy <field>" / "Paste <field>" entries for an inline property; the snapshot is only taken when clicked
         public static void AddInlineCopyPaste(GenericMenu menu, SerializedProperty property)
         {
@@ -3468,7 +3537,9 @@ namespace MyInspector.Editor
             }
 
             var key = property.arrayElementType;
-            var canPaste = _clipboardKey == key;
+            var field = GetField(property);
+            var isReference = field != null && field.GetCustomAttribute<SerializeReference>() != null;
+            var canPaste = _clipboardKey == key || isReference && CanPasteReference(GetElementType(field.FieldType));
 
             if (index >= 0)
             {
