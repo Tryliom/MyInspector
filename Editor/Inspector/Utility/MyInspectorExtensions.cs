@@ -14,6 +14,12 @@ namespace MyInspector.Editor
         /// </summary>
         public static event Action<GenericMenu, string> CollectionContextMenu;
 
+        /// <summary>
+        /// Width needed by a dictionary key drawn by a custom drawer, used to size the key column.
+        /// Must return 0 for the types it does not know.
+        /// </summary>
+        public static Func<SerializedProperty, float> CustomKeyWidth;
+
         internal static void InvokeCollectionContextMenu(GenericMenu menu, string path)
         {
             CollectionContextMenu?.Invoke(menu, path);

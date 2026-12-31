@@ -642,7 +642,9 @@ namespace MyInspector.Editor
                 case SerializedPropertyType.Boolean:
                     return InspectorStyle.DictionaryKeyBoolWidth;
                 default:
-                    return InspectorStyle.DictionaryKeyFallbackWidth;
+                    var customWidth = MyInspectorExtensions.CustomKeyWidth?.Invoke(key) ?? 0f;
+
+                    return customWidth > 0f ? customWidth : InspectorStyle.DictionaryKeyFallbackWidth;
             }
         }
 

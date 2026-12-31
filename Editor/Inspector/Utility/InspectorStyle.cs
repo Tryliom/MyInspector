@@ -87,7 +87,7 @@ namespace MyInspector.Editor
         public const float DictionaryMinColumnWidth = 40f;
         // Auto-sized dictionary key column (DictionaryDrawerSettings.KeyWidth = 0)
         public const float DictionaryKeyPadding = 6f;
-        public const float DictionaryKeyMaxRatio = 0.5f;
+        public const float DictionaryKeyMaxRatio = 0.6f;
         public const float DictionaryKeyFallbackWidth = 125f;
         public const float DictionaryKeyNumberWidth = 46f;
         public const float DictionaryKeyBoolWidth = 20f;
